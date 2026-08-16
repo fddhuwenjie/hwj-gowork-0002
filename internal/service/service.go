@@ -75,6 +75,12 @@ func (s *Service) SubmitApplication(app domain.SampleApplication) (domain.Sample
 	}
 
 	// 待审核申请会预留完整区间；批准申请由发放记录中的未归还区间占用。
+	apps := s.store.GetAllApplications()
+	for _, existing := range apps {
+		if existing.BoxID == app.BoxID && existing.Status == domain.StatusPending && intervalsOverlap(existing.StartDepth, existing.EndDepth, app.StartDepth, app.EndDepth) {
+			return domain.SampleApplication{}, fmt.Errorf("interval overlaps with existing application %s", existing.ID)
+		}
+	}
 	for _, record := range s.store.GetRecordsByBoxID(app.BoxID) {
 		occupiedEnd := record.EndDepth - record.ReturnedLength
 		if occupiedEnd > record.StartDepth && intervalsOverlap(record.StartDepth, occupiedEnd, app.StartDepth, app.EndDepth) {
