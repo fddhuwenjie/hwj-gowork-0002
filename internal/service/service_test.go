@@ -206,6 +206,45 @@ func TestReturnedTailBecomesAvailableAndCanBeRequestedAgain(t *testing.T) {
 	}
 }
 
+// TestUnreturnedSegmentRemainsProtectedAtApprove 验证归还尾段后，未归还的区段在批准阶段仍受保护。
+// SubmitApplication 已在提交阶段拦截与未归还区段的重叠，这里通过直接写入待审核申请来专门覆盖批准阶段的占用判断。
+func TestUnreturnedSegmentRemainsProtectedAtApprove(t *testing.T) {
+	memStore := store.NewMemoryStore()
+	svc := NewService(memStore)
+	if _, err := svc.CreateCoreBox(domain.CoreBox{ID: "BOX1", StartDepth: 0, EndDepth: 100}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SubmitApplication(domain.SampleApplication{ID: "APP1", BoxID: "BOX1", StartDepth: 20, EndDepth: 30}); err != nil {
+		t.Fatal(err)
+	}
+	record, err := svc.ApproveApplication("APP1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 归还 4，未归还区段为 [20,26]，归还的尾段为 [26,30]。
+	if err := svc.ReturnSample(record.ID, 4); err != nil {
+		t.Fatal(err)
+	}
+
+	// 直接写入一条与未归还区段 [20,26] 重叠的待审核申请，绕过提交阶段的拦截，专门验证批准阶段。
+	overlapping := domain.SampleApplication{ID: "APPX", BoxID: "BOX1", StartDepth: 22, EndDepth: 28, Status: domain.StatusPending}
+	if err := memStore.CreateApplication(overlapping); err != nil {
+		t.Fatalf("seed overlapping application: %v", err)
+	}
+	if _, err := svc.ApproveApplication("APPX"); err == nil {
+		t.Fatal("expected approval overlapping unreturned segment to be rejected, got nil")
+	}
+
+	// 直接写入一条落在归还尾段 [26,30] 内的待审核申请，验证其可被批准。
+	available := domain.SampleApplication{ID: "APPY", BoxID: "BOX1", StartDepth: 26, EndDepth: 30, Status: domain.StatusPending}
+	if err := memStore.CreateApplication(available); err != nil {
+		t.Fatalf("seed available application: %v", err)
+	}
+	if _, err := svc.ApproveApplication("APPY"); err != nil {
+		t.Fatalf("expected approval within returned tail to succeed, got %v", err)
+	}
+}
+
 func TestPendingApplicationReservesItsInterval(t *testing.T) {
 	memStore := store.NewMemoryStore()
 	svc := NewService(memStore)

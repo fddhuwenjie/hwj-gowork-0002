@@ -109,10 +109,12 @@ func (s *Service) ApproveApplication(appID string) (*domain.IssuedRecord, error)
 		return nil, errors.New("application is not in pending status")
 	}
 
-	// 再次确认与已批准申请不重叠（防止并发等特殊情况）
+	// 再次确认与已发放记录的未归还区间不重叠（防止并发等特殊情况）。
+	// 归还按发放区间尾部向前释放，因此占用区间为 [StartDepth, EndDepth - ReturnedLength]，
+	// 必须与 SubmitApplication / GetAvailableIntervals 保持一致，否则归还的尾段无法再次发放。
 	approvedRecords := s.store.GetRecordsByBoxID(app.BoxID)
 	for _, record := range approvedRecords {
-		occupiedEnd := record.EndDepth
+		occupiedEnd := record.EndDepth - record.ReturnedLength
 		if occupiedEnd > record.StartDepth && intervalsOverlap(record.StartDepth, occupiedEnd, app.StartDepth, app.EndDepth) {
 			return nil, fmt.Errorf("interval overlaps with approved record %s", record.ID)
 		}
