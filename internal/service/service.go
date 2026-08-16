@@ -155,9 +155,8 @@ func (s *Service) ReturnSample(recordID string, returnedLength float64) error {
 	if !ok {
 		return errors.New("record not found")
 	}
-	remaining := record.TotalLength - record.ReturnedLength
-	if returnedLength > remaining {
-		return fmt.Errorf("returned length %.2f exceeds remaining %.2f", returnedLength, remaining)
+	if returnedLength > record.TotalLength {
+		return fmt.Errorf("returned length %.2f exceeds total %.2f", returnedLength, record.TotalLength)
 	}
 	record.ReturnedLength += returnedLength
 	return s.store.UpdateIssuedRecord(record)
