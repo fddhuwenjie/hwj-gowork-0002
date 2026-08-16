@@ -38,6 +38,35 @@ func TestSubmitApplicationOverlapRejected(t *testing.T) {
 	}
 }
 
+func TestAdjacentPendingApplicationsAccepted(t *testing.T) {
+	memStore := store.NewMemoryStore()
+	svc := NewService(memStore)
+
+	if _, err := svc.CreateCoreBox(domain.CoreBox{ID: "BOX1", StartDepth: 0, EndDepth: 100}); err != nil {
+		t.Fatalf("failed to create box: %v", err)
+	}
+
+	// 第一个待审核申请占用 [20, 30]。
+	if _, err := svc.SubmitApplication(domain.SampleApplication{ID: "APP1", BoxID: "BOX1", StartDepth: 20, EndDepth: 30}); err != nil {
+		t.Fatalf("failed to submit app1: %v", err)
+	}
+
+	// 相邻区间 [30, 40] 仅在端点相接，不构成重叠，应被接受。
+	if _, err := svc.SubmitApplication(domain.SampleApplication{ID: "APP2", BoxID: "BOX1", StartDepth: 30, EndDepth: 40}); err != nil {
+		t.Fatalf("expected adjacent application to be accepted, got %v", err)
+	}
+
+	// 另一侧相邻 [10, 20] 同样应被接受。
+	if _, err := svc.SubmitApplication(domain.SampleApplication{ID: "APP3", BoxID: "BOX1", StartDepth: 10, EndDepth: 20}); err != nil {
+		t.Fatalf("expected adjacent application to be accepted, got %v", err)
+	}
+
+	// 零长度相接仍属重叠的边界保护：[30, 30] 非法（start>=end），由参数校验拦截。
+	if _, err := svc.SubmitApplication(domain.SampleApplication{ID: "APP4", BoxID: "BOX1", StartDepth: 30, EndDepth: 30}); err == nil {
+		t.Fatal("expected error for zero-length interval, got nil")
+	}
+}
+
 func TestApproveApplicationStateTransition(t *testing.T) {
 	memStore := store.NewMemoryStore()
 	svc := NewService(memStore)

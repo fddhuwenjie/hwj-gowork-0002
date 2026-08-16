@@ -74,7 +74,16 @@ func (s *Service) SubmitApplication(app domain.SampleApplication) (domain.Sample
 		return domain.SampleApplication{}, fmt.Errorf("interval [%v, %v] outside box range [%v, %v]", app.StartDepth, app.EndDepth, box.StartDepth, box.EndDepth)
 	}
 
-	// 待审核申请会预留完整区间；批准申请由发放记录中的未归还区间占用。
+	// 待审核申请会预留完整区间：同一岩芯箱内不得存在重叠的待审核申请，
+	// 否则同一段材料会被重复预留。
+	for _, existing := range s.store.GetAllApplications() {
+		if existing.BoxID == app.BoxID && existing.Status == domain.StatusPending &&
+			intervalsOverlap(existing.StartDepth, existing.EndDepth, app.StartDepth, app.EndDepth) {
+			return domain.SampleApplication{}, fmt.Errorf("interval overlaps with pending application %s", existing.ID)
+		}
+	}
+
+	// 批准申请由发放记录中的未归还区间占用。
 	for _, record := range s.store.GetRecordsByBoxID(app.BoxID) {
 		occupiedEnd := record.EndDepth - record.ReturnedLength
 		if occupiedEnd > record.StartDepth && intervalsOverlap(record.StartDepth, occupiedEnd, app.StartDepth, app.EndDepth) {
