@@ -155,8 +155,10 @@ func (s *Service) ReturnSample(recordID string, returnedLength float64) error {
 	if !ok {
 		return errors.New("record not found")
 	}
-	if returnedLength > record.TotalLength {
-		return fmt.Errorf("returned length %.2f exceeds total %.2f", returnedLength, record.TotalLength)
+	// 校验累计余量：本次归还加上已归还长度不得超过总领用长度，
+	// 否则同一条记录分多次归还会突破实际领用长度。
+	if record.ReturnedLength+returnedLength > record.TotalLength {
+		return fmt.Errorf("returned length %.2f exceeds remaining %.2f", returnedLength, record.TotalLength-record.ReturnedLength)
 	}
 	record.ReturnedLength += returnedLength
 	return s.store.UpdateIssuedRecord(record)
