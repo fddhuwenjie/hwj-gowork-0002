@@ -174,7 +174,7 @@ func (s *Service) GetAvailableIntervals(boxID string) ([]domain.Interval, error)
 	records := s.store.GetRecordsByBoxID(boxID)
 	occupied := make([]domain.Interval, 0, len(records))
 	for _, record := range records {
-		occupiedEnd := record.EndDepth - record.ReturnedLength
+		occupiedEnd := record.EndDepth
 		if occupiedEnd > record.StartDepth {
 			occupied = append(occupied, domain.Interval{Start: record.StartDepth, End: occupiedEnd})
 		}
