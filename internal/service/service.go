@@ -112,7 +112,7 @@ func (s *Service) ApproveApplication(appID string) (*domain.IssuedRecord, error)
 	// 再次确认与已批准申请不重叠（防止并发等特殊情况）
 	approvedRecords := s.store.GetRecordsByBoxID(app.BoxID)
 	for _, record := range approvedRecords {
-		occupiedEnd := record.EndDepth
+		occupiedEnd := record.EndDepth - record.ReturnedLength
 		if occupiedEnd > record.StartDepth && intervalsOverlap(record.StartDepth, occupiedEnd, app.StartDepth, app.EndDepth) {
 			return nil, fmt.Errorf("interval overlaps with approved record %s", record.ID)
 		}
