@@ -179,6 +179,11 @@ func (s *Service) GetAvailableIntervals(boxID string) ([]domain.Interval, error)
 			occupied = append(occupied, domain.Interval{Start: record.StartDepth, End: occupiedEnd})
 		}
 	}
+	for _, app := range s.store.GetAllApplications() {
+		if app.BoxID == boxID && app.Status == domain.StatusPending {
+			occupied = append(occupied, domain.Interval{Start: app.StartDepth, End: app.EndDepth})
+		}
+	}
 
 	return subtractIntervals(box.StartDepth, box.EndDepth, occupied), nil
 }
